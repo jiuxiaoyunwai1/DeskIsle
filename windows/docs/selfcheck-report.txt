@@ -1,0 +1,164 @@
+      monitor=\\.\DISPLAY1 work=(0,36,2560,1300) dpi=144 scale=1.5
+      config=D:\agent_work\deepseek harness\模型测试\test-output\selfcheck\widgets.selfcheck.json
+      probe=D:\agent_work\deepseek harness\模型测试\tools\LaunchProbe\bin\Release\net8.0\LaunchProbe.exe
+PASS  manager window exists
+PASS  manager is 918x644 (actual 918x644)
+PASS  manager is visible
+PASS  manager sidebar shows brand and sections
+PASS  manager shows the folder widget
+PASS  manager detail shows appearance and folder editor
+PASS  no placeholder debug text in manager
+PASS  folder desktop window created
+PASS  clock desktop window created
+PASS  both desktop windows are visible
+PASS  medium folder face is 384x184 (actual 384x184)
+PASS  large clock face is 384x384 (actual 384x384)
+PASS  desktop window is a tool window (not in taskbar)
+PASS  desktop window does not activate on click
+PASS  desktop window is excluded from the taskbar
+PASS  widgets sit below the manager in z-order (manager=37, folder=345, clock=347)
+PASS  widget window is not the foreground window
+PASS  folder window rect matches face + shadow margin (624x324)
+PASS  folder face pixels match DPI scale (576x276)
+      folder window rect=(0,36)-(624,360) face=(24,60)
+PASS  folder widget is inside the monitor work area
+PASS  first widget starts 16 units from the work-area top-left (face at 24,60)
+PASS  folder and clock do not overlap
+PASS  folder face uses gradient background
+PASS  frost top colour with desktop opacity
+PASS  frost bottom colour
+PASS  folder header shows its title
+PASS  medium folder shows 8 apps on the first page (actual 8)
+PASS  medium folder with 12 apps shows page 1 / 2
+PASS  page buttons are present
+PASS  widget options button is present
+PASS  clock uses translucent desktop gradient
+PASS  today marker is not text; calendar uses a circle marker
+PASS  clock exposes no folder apps
+      snapshot widget-folder-medium.png: 768x368, 122696 bytes, opaque=0.87
+PASS  folder snapshot rendered
+      snapshot widget-clock-large.png: 768x768, 133754 bytes, opaque=0.92
+PASS  clock snapshot rendered
+      snapshot manager-folder.png: 1807x1214, 444409 bytes, opaque=1.00
+PASS  manager snapshot rendered
+PASS  first page starts with the first app
+PASS  second medium page shows the remaining 4 apps (actual 4)
+PASS  second page starts with app 9
+PASS  page label updates to 2 / 2
+      snapshot widget-folder-page2.png: 768x368, 68154 bytes, opaque=0.87
+PASS  next page wraps back to the first page
+PASS  launch probe executable is present
+PASS  launch probe is recognised as a shortcut
+PASS  probe tile is on the first page
+PASS  clicking an app tile launches it (probe marker written)
+PASS  hit test at the tile centre reaches the app tile (hit=Image)
+PASS  app tile has a real clickable area
+PASS  catalog app tiles are rendered with names
+PASS  manager still lists the folder
+PASS  folder records large size
+PASS  large folder face measures 384x384 (actual 384x384)
+PASS  large window rect updated (624x624)
+PASS  large page holds all 12 apps
+PASS  no page controls when all apps fit on one page
+PASS  page counter hidden on single-page folder
+PASS  resized folder does not overlap the clock
+      snapshot widget-folder-large.png: 768x768, 198817 bytes, opaque=0.92
+PASS  mint palette applies DeskIsle gradient colours
+      snapshot widget-folder-mint.png: 768x768, 233830 bytes, opaque=0.92
+PASS  shrinking back to medium restores 184 height
+PASS  medium pagination returns after shrinking
+PASS  folder records small size
+PASS  small folder face measures 184x184 (actual 184x184)
+PASS  small folder has an expand button
+PASS  small folder over 9 apps shows a +N overflow badge (12 apps -> +4)
+      snapshot widget-folder-small.png: 368x368, 76708 bytes, opaque=0.83
+PASS  clicking the small folder opens the contents popover
+PASS  contents popover inner width is 400 (actual 400)
+PASS  contents popover lists all 12 apps (actual 12)
+PASS  contents popover has an add button
+PASS  contents popover has a close button
+      snapshot folder-contents.png: 800x620, 133851 bytes, opaque=0.90
+PASS  contents popover contains the probe tile
+PASS  clicking an app inside the contents popover launches it
+PASS  launching from the contents popover closes the popover
+PASS  large clock displays HH:mm:ss when seconds are enabled
+PASS  clock time follows local time (diff 0.1s)
+PASS  clock shows today's month and day
+PASS  clock shows the weekday
+PASS  large clock shows Monday-first weekday headers
+PASS  large clock highlights today
+PASS  today's date number is correct
+PASS  large clock contains the 110x110 analogue dial
+PASS  dial draws twelve tick marks plus hands
+PASS  dial hands have rotation transforms
+PASS  seconds tick while the widget is visible
+PASS  turning seconds off shows HH:mm
+PASS  seconds text is removed when disabled
+PASS  calendar remains when seconds are off
+PASS  clock medium face is 184 tall
+PASS  medium clock keeps the analogue dial
+PASS  medium clock does not show the calendar
+PASS  small clock face is 184x184
+PASS  small clock omits the analogue dial
+PASS  small clock shows digital time and date
+      snapshot widget-clock-small.png: 368x368, 41228 bytes, opaque=0.83
+PASS  clock blue palette matches DeskIsle
+PASS  manager shows the six palette swatches
+PASS  clicking the mint swatch updates the widget
+PASS  desktop widget follows palette changes live
+      snapshot manager-mint.png: 1807x1214, 465176 bytes, opaque=1.00
+PASS  switching back to frost updates the widget
+PASS  clicking 尺寸-大 in manager updates the widget
+PASS  desktop folder enlarged from manager
+PASS  clicking 尺寸-中 shrinks the widget
+PASS  manager shows the label toggle for medium folders
+PASS  turning off 显示名称 updates the store
+PASS  app names disappear from the desktop folder
+PASS  turning 显示名称 back on restores labels
+PASS  manager shows 显示在桌面 switch
+PASS  hiding via 显示在桌面 updates the widget
+PASS  hidden widget window is removed from the desktop
+PASS  showing again re-enables the widget
+PASS  restored widget window is recreated
+PASS  reordering apps moves the dragged app to the destination
+PASS  folder editor lists a removable cell per app
+PASS  rename dialog contains a name box
+PASS  rename dialog updates the folder title
+PASS  renamed title appears on the desktop widget
+PASS  renamed title appears in the manager
+PASS  clock can be renamed
+PASS  there is a catalog app not yet in the folder
+PASS  manager folder editor has an 添加应用 button
+      picker button label: 添加 1 个应用
+PASS  picker automation completed without errors ()
+PASS  searching the picker finds the catalog app
+PASS  confirming the picker adds the selected app to the folder
+PASS  desktop folder still shows the first page after adding an app
+PASS  hidden folder window closed before restore
+PASS  restored folder window exists
+PASS  restored folder is repositioned to avoid the clock
+PASS  restored folder stays inside the monitor work area
+PASS  lock toggles to locked
+PASS  manager lock switch reflects the locked state
+PASS  locked widget still rendered
+PASS  locked widget does not move
+PASS  lock toggles back to unlocked
+PASS  delete dialog explains that apps stay installed
+PASS  confirming delete removes the widget from the store
+PASS  deleting removes the desktop clock window
+PASS  deleted clock disappears from the manager
+PASS  folder remains after deleting the clock
+PASS  saving reports no error
+PASS  widgets.json exists on disk
+PASS  configuration JSON stores titles and kinds
+PASS  configuration JSON stores monitor placement
+PASS  configuration JSON stores app shortcuts
+PASS  widget survives a cold reload from disk
+PASS  reloaded folder keeps its size, palette and title
+PASS  reloaded folder keeps its apps (13)
+PASS  reloaded folder keeps its monitor
+      snapshot manager-final.png: 1807x1214, 442547 bytes, opaque=1.00
+PASS  all expected snapshots were written
+      snapshots captured via RenderTargetBitmap- the self-rendered PNGs can be opened in any image viewer.
+
+RESULT: ALL PASS (145 checks)

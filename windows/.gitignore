@@ -1,0 +1,11 @@
+DeskIsleWin/bin/
+DeskIsleWin/obj/
+DeskIsleWin.Tests/bin/
+DeskIsleWin.Tests/obj/
+tools/LaunchProbe/bin/
+tools/LaunchProbe/obj/
+tools/dotnet/
+work/
+test-output/
+*.user
+*.suo
