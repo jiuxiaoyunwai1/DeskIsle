@@ -38,6 +38,45 @@ extension Palette {
     }
 }
 
+struct WidgetIconGlyph: View {
+    @ObservedObject var store: WidgetStore
+    let item: WidgetItem
+    var size: CGFloat = 14
+    var tint: Color
+
+    var body: some View {
+        switch item.icon {
+        case .symbol(let name):
+            Image(systemName: name)
+                .font(.system(size: size, weight: .semibold))
+                .foregroundStyle(tint)
+        case .emoji(let text):
+            Text(text)
+                .font(.system(size: size + 1))
+                .minimumScaleFactor(0.7)
+                .lineLimit(1)
+        case .image(let name):
+            if let image = store.iconImage(named: name) {
+                let side = size + 3
+                Image(nsImage: image)
+                    .resizable()
+                    .interpolation(.high)
+                    .scaledToFill()
+                    .frame(width: side, height: side)
+                    .clipShape(RoundedRectangle(cornerRadius: side * 0.24, style: .continuous))
+            } else {
+                Image(systemName: item.kind.symbol)
+                    .font(.system(size: size, weight: .semibold))
+                    .foregroundStyle(tint)
+            }
+        case nil:
+            Image(systemName: item.kind.symbol)
+                .font(.system(size: size, weight: .semibold))
+                .foregroundStyle(tint)
+        }
+    }
+}
+
 struct AppIcon: View {
     var app: AppShortcut
     var side: CGFloat
@@ -126,7 +165,7 @@ struct WidgetFace: View {
     private var header: some View {
         HStack(spacing: 6) {
             HStack(spacing: 6) {
-                Image(systemName: item.kind.symbol).foregroundStyle(item.palette.accent)
+                WidgetIconGlyph(store: store, item: item, size: 13, tint: item.palette.accent)
                 Text(item.title).lineLimit(1)
             }
             .font(.system(size: 13, weight: .semibold))
@@ -240,7 +279,8 @@ struct FolderContents: View {
     var body: some View {
         if let item = store.item(id) {
             VStack(spacing: 12) {
-                HStack {
+                HStack(spacing: 7) {
+                    WidgetIconGlyph(store: store, item: item, size: 15, tint: item.palette == .ink ? Color.isle : item.palette.accent)
                     Text(item.title).font(.system(size: 16, weight: .semibold)).lineLimit(1)
                     Spacer()
                     Button { close(); store.manage?(id, true) } label: { Image(systemName: "plus") }.help("添加应用")

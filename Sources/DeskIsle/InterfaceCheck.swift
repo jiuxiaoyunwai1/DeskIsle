@@ -1,5 +1,21 @@
 #if DEBUG
 import AppKit
+import ServiceManagement
+
+// UI checks never register a login item in the tester's account.
+final class InterfaceLoginService: LoginService {
+    var status: SMAppService.Status = .enabled
+    func register() throws { status = .enabled }
+    func unregister() throws { status = .notRegistered }
+
+    static func launchEvent() -> NSAppleEventDescriptor {
+        let event = NSAppleEventDescriptor(eventClass: AEEventClass(kCoreEventClass), eventID: AEEventID(kAEOpenApplication),
+                                           targetDescriptor: nil, returnID: AEReturnID(kAutoGenerateReturnID),
+                                           transactionID: AETransactionID(kAnyTransactionID))
+        event.setParam(NSAppleEventDescriptor(enumCode: OSType(keyAELaunchedAsLogInItem)), forKeyword: AEKeyword(keyAEPropData))
+        return event
+    }
+}
 
 // Only test our own NSWindows. No screen recording, accessibility or input access required.
 @MainActor private func snapshot(_ window: NSWindow, named name: String) {
@@ -29,7 +45,7 @@ import AppKit
     }
 }
 
-func checkInterface(desktop: Desktop, manager: NSWindow) {
+func checkInterface(desktop: Desktop, manager: NSWindow, loginItem: LoginItem) {
     Task { @MainActor in
         let store = desktop.store
         let id = store.selectedID!
@@ -46,7 +62,14 @@ func checkInterface(desktop: Desktop, manager: NSWindow) {
         check(NSImage(named: "Lake") != nil, "Bundle resources")
         check(panel.isVisible && panel.level.rawValue < 0 && !panel.canBecomeKey, "Desktop panel")
         check(manager.frame.size == CGSize(width: 918, height: 644), "Manager dimensions")
+        check(manager.isVisible && loginItem.enabled, "Manual reopen after login")
+        click(manager, x: 166, fromTop: 612)
+        try await Task.sleep(for: .milliseconds(300))
+        check(!loginItem.enabled, "Disable login item via sidebar (simulated service)")
         snapshot(manager, named: "Manager")
+        click(manager, x: 166, fromTop: 612)
+        try await Task.sleep(for: .milliseconds(300))
+        check(loginItem.enabled, "Enable login item via sidebar (simulated service)")
         snapshot(panel, named: "Medium")
         click(manager, x: 840, fromTop: 430)
         try await Task.sleep(for: .milliseconds(800))

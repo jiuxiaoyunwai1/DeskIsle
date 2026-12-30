@@ -165,7 +165,11 @@ def draw_app_icon(size=1024):
 
 
 def make_icon():
-    master = draw_app_icon(1024)
+    custom = os.path.join(os.path.dirname(ROOT), "Bundle", "AppIcon.png")
+    if os.path.isfile(custom):
+        master = Image.open(custom).convert("RGBA").resize((1024, 1024), Image.LANCZOS)
+    else:
+        master = draw_app_icon(1024)
     png256 = master.resize((256, 256), Image.LANCZOS)
     png256.save(os.path.join(ASSETS, "app.png"))
     sizes = [(16, 16), (20, 20), (24, 24), (32, 32), (40, 40), (48, 48), (64, 64), (128, 128), (256, 256)]

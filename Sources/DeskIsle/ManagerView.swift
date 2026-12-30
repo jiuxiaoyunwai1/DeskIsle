@@ -1,10 +1,13 @@
+import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
 
 struct ManagerView: View {
     @ObservedObject var store: WidgetStore
+    @ObservedObject var loginItem: LoginItem
     @State private var renaming = false
     @State private var deleting = false
+    @State private var iconPickerID: UUID?
     @State private var draft = ""
     @State private var target: WidgetItem?
 
@@ -85,8 +88,9 @@ struct ManagerView: View {
                             let selected = store.selectedID == item.id
                             Button { store.selectedID = item.id } label: {
                                 HStack(spacing: 9) {
-                                    Image(systemName: item.kind.symbol).font(.system(size: 15))
-                                        .foregroundStyle(selected ? Color.isle : Color.secondary).frame(width: 20)
+                                    WidgetIconGlyph(store: store, item: item, size: 15,
+                                                    tint: selected ? Color.isle : Color.secondary)
+                                        .frame(width: 20, height: 20)
                                     Text(item.title).font(.system(size: 13, weight: selected ? .semibold : .regular)).lineLimit(1)
                                     Spacer(minLength: 1)
                                     if !item.visible { Image(systemName: "eye.slash").font(.caption).foregroundStyle(.secondary) }
@@ -107,12 +111,37 @@ struct ManagerView: View {
                 Spacer()
                 Toggle("锁定所有组件位置", isOn: Binding(get: { store.library.locked }, set: { _ in store.toggleLock() }))
                     .labelsHidden().toggleStyle(.switch).controlSize(.small)
-            }.padding(.horizontal, 7).padding(.bottom, 23).help("锁定后，所有桌面组件都无法被拖动")
+            }.padding(.horizontal, 7).padding(.bottom, 15).help("锁定后，所有桌面组件都无法被拖动")
+            HStack {
+                Image(systemName: "power").frame(width: 18)
+                Text("登录时启动").font(.system(size: 13))
+                Spacer()
+                Toggle("登录时启动桌屿", isOn: Binding(get: { loginItem.enabled }, set: loginItem.setEnabled))
+                    .labelsHidden().toggleStyle(.switch).controlSize(.small)
+            }.padding(.horizontal, 7).help("登录 Mac 后自动显示桌面组件，管理窗口保持关闭")
+            if loginItem.needsApproval {
+                Button("前往系统设置允许…", action: loginItem.openSettings)
+                    .buttonStyle(.link).font(.caption).padding(.leading, 33).padding(.top, 6)
+            }
+            Spacer().frame(height: 23)
         }.padding(.horizontal, 15).background(Color(nsColor: .windowBackgroundColor))
     }
 
     private func heading(_ item: WidgetItem) -> some View {
         HStack(spacing: 10) {
+            Button { iconPickerID = iconPickerID == item.id ? nil : item.id } label: {
+                WidgetIconGlyph(store: store, item: item, size: 17,
+                                tint: item.palette == .ink ? Color.isle : item.palette.accent)
+                    .frame(width: 34, height: 34)
+                    .background(.secondary.opacity(0.09), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(.secondary.opacity(0.18), lineWidth: 1))
+            }
+            .buttonStyle(.plain)
+            .help("自定义图标")
+            .accessibilityLabel("自定义图标")
+            .popover(isPresented: Binding(get: { iconPickerID == item.id }, set: { iconPickerID = $0 ? item.id : nil }), arrowEdge: .bottom) {
+                IconPickerPopover(store: store, item: item) { iconPickerID = nil }
+            }
             Button { rename(item) } label: {
                 HStack(spacing: 9) {
                     Text(item.title).font(.system(size: 23, weight: .bold)).lineLimit(1)
@@ -128,6 +157,10 @@ struct ManagerView: View {
     }
 
     @ViewBuilder private func itemMenu(_ item: WidgetItem) -> some View {
+        Button("自定义图标…") {
+            store.selectedID = item.id
+            iconPickerID = item.id
+        }
         Button("重命名…") { rename(item) }
         Button("重置桌面位置") { store.update(item.id) { $0.placement = nil; $0.visible = true } }
         Divider()
@@ -188,6 +221,113 @@ struct ManagerView: View {
             Spacer()
             Toggle("显示秒数", isOn: store.binding(item, \.showsSeconds)).toggleStyle(.switch).controlSize(.small)
         }.padding(.vertical, 22)
+    }
+}
+
+private struct IconPickerPopover: View {
+    @ObservedObject var store: WidgetStore
+    let item: WidgetItem
+    let close: () -> Void
+    @State private var emojiText = ""
+    @State private var errorMessage: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text("自定义图标").font(.system(size: 14, weight: .semibold))
+                Spacer()
+                if item.icon != nil {
+                    Button("恢复默认") {
+                        store.setIcon(nil, for: item.id)
+                        errorMessage = nil
+                    }
+                    .buttonStyle(.link)
+                    .font(.system(size: 12))
+                }
+            }
+
+            LazyVGrid(columns: Array(repeating: GridItem(.fixed(36), spacing: 6), count: 6), spacing: 6) {
+                ForEach(WidgetIcon.presets, id: \.self) { symbol in
+                    let active = isActiveSymbol(symbol)
+                    Button {
+                        let next: WidgetIcon? = symbol == item.kind.symbol ? nil : .symbol(symbol)
+                        store.setIcon(next, for: item.id)
+                        errorMessage = nil
+                    } label: {
+                        Image(systemName: symbol)
+                            .font(.system(size: 15, weight: .medium))
+                            .foregroundStyle(active ? Color.isle : Color.primary)
+                            .frame(width: 36, height: 32)
+                            .background(active ? Color.isle.opacity(0.14) : Color.secondary.opacity(0.08),
+                                        in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                .strokeBorder(active ? Color.isle : .clear, lineWidth: 1.5))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+
+            Divider()
+
+            HStack(spacing: 8) {
+                TextField("输入 Emoji 或字符，如 🤖", text: $emojiText)
+                    .textFieldStyle(.roundedBorder)
+                    .onSubmit(applyEmoji)
+                Button("应用", action: applyEmoji)
+                    .disabled(emojiText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+
+            Button {
+                chooseLocalImage()
+            } label: {
+                Label("选择本地图片…", systemImage: "photo")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.bordered)
+
+            if let errorMessage {
+                Text(errorMessage)
+                    .font(.caption)
+                    .foregroundStyle(.red)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(14)
+        .frame(width: 274)
+        .onAppear {
+            if case .emoji(let value) = item.icon { emojiText = value }
+        }
+    }
+
+    private func isActiveSymbol(_ symbol: String) -> Bool {
+        switch item.icon {
+        case .symbol(let name): return name == symbol
+        case nil: return symbol == item.kind.symbol
+        default: return false
+        }
+    }
+
+    private func applyEmoji() {
+        let trimmed = emojiText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let first = trimmed.first else { return }
+        store.setIcon(.emoji(String(first)), for: item.id)
+        errorMessage = nil
+    }
+
+    private func chooseLocalImage() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.image]
+        panel.allowsMultipleSelection = false
+        panel.canChooseDirectories = false
+        panel.prompt = "设为图标"
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            try store.setCustomImageIcon(for: item.id, from: url)
+            errorMessage = nil
+            close()
+        } catch {
+            errorMessage = error.localizedDescription
+        }
     }
 }
 

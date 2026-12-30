@@ -1,3 +1,4 @@
+import AppKit
 import XCTest
 @testable import DeskIsle
 
@@ -73,5 +74,56 @@ final class WidgetTests: XCTestCase {
         for item in restored.library.widgets { restored.remove(item.id) }
         restored.save()
         XCTAssertTrue(WidgetStore(file: url).library.widgets.isEmpty)
+    }
+
+    func testCustomWidgetIconsAndLegacyCompatibility() throws {
+        let dir = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let url = dir.appending(path: "widgets.json")
+
+        // Verify legacy JSON without an "icon" key decodes cleanly.
+        let legacyJSON = """
+        {"locked":false,"widgets":[{"apps":[],"id":"\(UUID().uuidString)","kind":"folder","palette":"frost","showsLabels":true,"showsSeconds":false,"size":"medium","title":"旧版文件夹","visible":true}]}
+        """
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        try Data(legacyJSON.utf8).write(to: url)
+        let store = WidgetStore(file: url)
+        let id = try XCTUnwrap(store.selectedID)
+        XCTAssertNil(store.item(id)?.icon)
+
+        // Symbol and emoji icons persist cleanly.
+        store.setIcon(.symbol("cpu"), for: id)
+        store.save()
+        XCTAssertEqual(WidgetStore(file: url).item(id)?.icon, .symbol("cpu"))
+
+        store.setIcon(.emoji("🤖"), for: id)
+        store.save()
+        XCTAssertEqual(WidgetStore(file: url).item(id)?.icon, .emoji("🤖"))
+
+        // Custom local image is imported into icons/ and cleaned up when reset.
+        let sampleURL = dir.appending(path: "sample.png")
+        let colorSpace = CGColorSpace(name: CGColorSpace.sRGB)!
+        let ctx = try XCTUnwrap(CGContext(data: nil, width: 64, height: 64, bitsPerComponent: 8, bytesPerRow: 0,
+                                          space: colorSpace, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        ctx.setFillColor(CGColor(colorSpace: colorSpace, components: [0.5, 0.3, 0.8, 1])!)
+        ctx.fill(CGRect(x: 0, y: 0, width: 64, height: 64))
+        let png = try XCTUnwrap(NSBitmapImageRep(cgImage: try XCTUnwrap(ctx.makeImage())).representation(using: .png, properties: [:]))
+        try png.write(to: sampleURL)
+
+        try store.setCustomImageIcon(for: id, from: sampleURL)
+        store.save()
+        guard case .image(let savedName) = store.item(id)?.icon else {
+            return XCTFail("Expected custom image icon")
+        }
+        let iconFile = store.iconsDirectory.appending(path: savedName)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: iconFile.path))
+        let reloaded = WidgetStore(file: url)
+        XCTAssertEqual(reloaded.item(id)?.icon, .image(savedName))
+        XCTAssertNotNil(reloaded.iconImage(named: savedName))
+
+        reloaded.setIcon(nil, for: id)
+        reloaded.save()
+        XCTAssertNil(WidgetStore(file: url).item(id)?.icon)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: iconFile.path))
     }
 }

@@ -1,7 +1,10 @@
 import AppKit
 
-// Draw the bundle's icon and landscape at build time. All coordinates use a bottom-left origin.
+// Build the bundle's iconset (from Bundle/AppIcon.png when present) and landscape at build time.
+// All coordinates use a bottom-left origin.
 let root = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
+let repoRoot = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+let customIconURL = repoRoot.appendingPathComponent("Bundle/AppIcon.png")
 let colors = CGColorSpace(name: CGColorSpace.sRGB)!
 typealias F = CGFloat
 
@@ -42,7 +45,18 @@ func glass(_ c: CGContext, _ path: CGPath, _ shades: [Int], _ shadow: F, highlig
     c.restoreGState()
 }
 
+let customMasterIcon: CGImage? = {
+    guard let image = NSImage(contentsOf: customIconURL) else { return nil }
+    return image.cgImage(forProposedRect: nil, context: nil, hints: nil)
+}()
+
 func appIcon(_ size: Int) -> CGImage {
+    if let master = customMasterIcon {
+        let c = canvas(size, size)
+        c.interpolationQuality = .high
+        c.draw(master, in: CGRect(x: 0, y: 0, width: size, height: size))
+        return c.makeImage()!
+    }
     let c = canvas(size, size)
     let scale = F(size) / 1024
     c.scaleBy(x: scale, y: scale)

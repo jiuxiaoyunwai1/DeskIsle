@@ -1,6 +1,19 @@
+import AppKit
 import SwiftUI
 
 struct PickerTarget: Identifiable { let id: UUID }
+
+enum CustomIconError: LocalizedError {
+    case unreadableImage
+    case encodingFailed
+
+    var errorDescription: String? {
+        switch self {
+        case .unreadableImage: return "无法读取所选图片，请选择有效的 PNG、JPG 或其他常见图片文件。"
+        case .encodingFailed: return "图标转换失败，请重试。"
+        }
+    }
+}
 
 final class WidgetStore: ObservableObject {
     @Published private(set) var library: Library
@@ -11,12 +24,17 @@ final class WidgetStore: ObservableObject {
     var manage: ((UUID, Bool) -> Void)?
 
     private let file: URL
+    private let iconCache = NSCache<NSString, NSImage>()
     private var pendingSave: DispatchWorkItem?
     private var dirty = false
     private var preserveOriginal = false
 
     static var defaultFile: URL {
         URL.applicationSupportDirectory.appending(path: "DeskIsle/widgets.json")
+    }
+
+    var iconsDirectory: URL {
+        file.deletingLastPathComponent().appending(path: "icons", directoryHint: .isDirectory)
     }
 
     init(file: URL = WidgetStore.defaultFile) {
@@ -46,6 +64,69 @@ final class WidgetStore: ObservableObject {
     func item(_ id: UUID) -> WidgetItem? { library.widgets.first { $0.id == id } }
 
     var selected: WidgetItem? { selectedID.flatMap(item) }
+
+    func iconImage(named name: String) -> NSImage? {
+        if let cached = iconCache.object(forKey: name as NSString) { return cached }
+        let url = name.hasPrefix("/") ? URL(fileURLWithPath: name) : iconsDirectory.appending(path: name)
+        guard let image = NSImage(contentsOf: url) else { return nil }
+        iconCache.setObject(image, forKey: name as NSString)
+        return image
+    }
+
+    func setIcon(_ icon: WidgetIcon?, for id: UUID) {
+        let previousImage = customImageName(for: id)
+        update(id) { $0.icon = icon }
+        cleanupUnusedImage(previousImage)
+    }
+
+    func setCustomImageIcon(for id: UUID, from sourceURL: URL) throws {
+        guard let image = NSImage(contentsOf: sourceURL),
+              let cgImage = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
+            throw CustomIconError.unreadableImage
+        }
+        let side = 128
+        let colorSpace = CGColorSpace(name: CGColorSpace.sRGB)!
+        guard let context = CGContext(data: nil, width: side, height: side, bitsPerComponent: 8, bytesPerRow: 0,
+                                      space: colorSpace, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else {
+            throw CustomIconError.encodingFailed
+        }
+        context.interpolationQuality = .high
+        let srcW = CGFloat(cgImage.width)
+        let srcH = CGFloat(cgImage.height)
+        let scale = max(CGFloat(side) / max(srcW, 1), CGFloat(side) / max(srcH, 1))
+        let drawW = srcW * scale
+        let drawH = srcH * scale
+        let drawRect = CGRect(x: (CGFloat(side) - drawW) / 2, y: (CGFloat(side) - drawH) / 2, width: drawW, height: drawH)
+        context.draw(cgImage, in: drawRect)
+        guard let output = context.makeImage(),
+              let pngData = NSBitmapImageRep(cgImage: output).representation(using: .png, properties: [:]) else {
+            throw CustomIconError.encodingFailed
+        }
+        try FileManager.default.createDirectory(at: iconsDirectory, withIntermediateDirectories: true)
+        let filename = "\(UUID().uuidString).png"
+        let destination = iconsDirectory.appending(path: filename)
+        try pngData.write(to: destination, options: .atomic)
+        if let rendered = NSImage(data: pngData) {
+            iconCache.setObject(rendered, forKey: filename as NSString)
+        }
+        setIcon(.image(filename), for: id)
+    }
+
+    private func customImageName(for id: UUID) -> String? {
+        guard case .image(let name) = item(id)?.icon, !name.hasPrefix("/") else { return nil }
+        return name
+    }
+
+    private func cleanupUnusedImage(_ name: String?) {
+        guard let name else { return }
+        let stillUsed = library.widgets.contains { widget in
+            if case .image(let other) = widget.icon { return other == name }
+            return false
+        }
+        guard !stillUsed else { return }
+        iconCache.removeObject(forKey: name as NSString)
+        try? FileManager.default.removeItem(at: iconsDirectory.appending(path: name))
+    }
 
     private func commit(_ next: Library) {
         guard next != library else { return }
@@ -105,9 +186,11 @@ final class WidgetStore: ObservableObject {
     }
 
     func remove(_ id: UUID) {
+        let removedImage = customImageName(for: id)
         var next = library
         next.widgets.removeAll { $0.id == id }
         if selectedID == id { selectedID = next.widgets.first?.id }
         commit(next)
+        cleanupUnusedImage(removedImage)
     }
 }

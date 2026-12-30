@@ -2,6 +2,7 @@ import SwiftUI
 
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let store: WidgetStore
+    private let loginItem: LoginItem
     private lazy var desktop = Desktop(store: store)
     private var statusItem: NSStatusItem?
     private var manager: NSWindow?
@@ -10,14 +11,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         #if DEBUG
         if CommandLine.arguments.contains("--check-ui") {
             store = WidgetStore(file: URL(fileURLWithPath: "check-widgets.json"))
-        } else { store = WidgetStore() }
-        #else
-        store = WidgetStore()
+            loginItem = LoginItem(service: InterfaceLoginService())
+            super.init()
+            return
+        }
         #endif
+        store = WidgetStore()
+        loginItem = LoginItem()
         super.init()
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        var event = NSAppleEventManager.shared().currentAppleEvent
+        #if DEBUG
+        if CommandLine.arguments.contains("--check-ui") { event = InterfaceLoginService.launchEvent() }
+        #endif
+        let atLogin = LoginItem.isLoginLaunch(event)
         setupMenus()
         store.manage = { [weak self] id, add in
             self?.store.selectedID = id
@@ -25,13 +34,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             if add { self?.store.picker = PickerTarget(id: id) }
         }
         desktop.sync()
-        openManager()
+        if !atLogin { openManager() }
         #if DEBUG
-        if CommandLine.arguments.contains("--check-ui"), let manager {
-            checkInterface(desktop: desktop, manager: manager)
+        if CommandLine.arguments.contains("--check-ui") {
+            precondition(manager == nil && !desktop.panels.isEmpty && statusItem != nil)
+            print("PASS Login restores widgets without the manager (simulated login event)")
+            _ = applicationShouldHandleReopen(NSApp, hasVisibleWindows: true)
+            checkInterface(desktop: desktop, manager: manager!, loginItem: loginItem)
         }
         #endif
     }
+
+    func applicationDidBecomeActive(_ notification: Notification) { loginItem.refresh() }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         openManager()
@@ -42,6 +56,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func applicationWillTerminate(_ notification: Notification) { store.save() }
 
     @objc private func openManager() {
+        loginItem.refresh()
         if manager == nil {
             let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 918, height: 644),
                                   styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
@@ -52,7 +67,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             window.toolbarStyle = .unifiedCompact
             window.isReleasedWhenClosed = false
             window.minSize = CGSize(width: 840, height: 560)
-            let host = NSHostingView(rootView: ManagerView(store: store))
+            let host = NSHostingView(rootView: ManagerView(store: store, loginItem: loginItem))
             host.sizingOptions = []
             window.contentView = host
             window.center()
@@ -66,6 +81,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func newFolder() { store.create(.folder); openManager() }
     @objc private func newClock() { store.create(.clock); openManager() }
     @objc private func lock() { store.toggleLock() }
+    @objc private func toggleLogin() { loginItem.setEnabled(!loginItem.enabled) }
+    @objc private func removePendingLogin() { loginItem.setEnabled(false) }
 
     private func setupMenus() {
         let main = NSMenu()
@@ -95,6 +112,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
+        loginItem.refresh()
         menu.removeAllItems()
         func add(_ label: String, _ symbol: String, _ action: Selector) {
             let entry = menu.addItem(withTitle: label, action: action, keyEquivalent: "")
@@ -106,6 +124,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         add("新建桌面文件夹", "folder.badge.plus", #selector(newFolder))
         add("新建时钟与日期", "clock", #selector(newClock))
         add(store.library.locked ? "解锁组件位置" : "锁定组件位置", store.library.locked ? "lock.open" : "lock", #selector(lock))
+        add(loginItem.needsApproval ? "登录时启动（待允许）…" : "登录时启动", "power", #selector(toggleLogin))
+        menu.items.last?.state = loginItem.enabled ? .on : .off
+        if loginItem.needsApproval {
+            add("移除待允许的登录项", "minus.circle", #selector(removePendingLogin))
+        }
         menu.addItem(.separator())
         menu.addItem(withTitle: "退出桌屿", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q").target = NSApp
     }

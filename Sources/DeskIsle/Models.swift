@@ -7,6 +7,21 @@ enum WidgetKind: String, Codable, CaseIterable {
     var symbol: String { self == .folder ? "folder.fill" : "clock.fill" }
 }
 
+enum WidgetIcon: Equatable, Codable {
+    case symbol(String)
+    case emoji(String)
+    case image(String)
+
+    static let presets: [String] = [
+        "folder.fill", "sparkles", "cpu", "terminal.fill",
+        "brain", "wand.and.stars", "moon.stars.fill", "music.note",
+        "headphones", "paintbrush.fill", "book.fill", "graduationcap.fill",
+        "briefcase.fill", "gamecontroller.fill", "globe", "bolt.fill",
+        "star.fill", "heart.fill", "flame.fill", "clock.fill",
+        "tray.full.fill", "wrench.and.screwdriver.fill", "camera.fill", "bookmark.fill"
+    ]
+}
+
 enum WidgetSize: String, Codable, CaseIterable {
     case small, medium, large
 
@@ -82,6 +97,7 @@ struct WidgetItem: Identifiable, Equatable, Codable {
     var id = UUID()
     var kind: WidgetKind
     var title: String
+    var icon: WidgetIcon?
     var size: WidgetSize = .medium
     var palette: Palette = .frost
     var showsLabels = true
