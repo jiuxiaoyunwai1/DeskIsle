@@ -7,7 +7,8 @@
 ### 新版应用图标与自定义组件图标
 
 - **应用图标**：升级为「25时、在Nightcord。」（Nightcord at 25:00）风格——深夜紫蓝空之世界背景、飘浮三角晶光、磨砂薰衣草玻璃文件夹、音频波形 / `25:00` 时钟 / 星芒小组件卡片与四格紫晶徽标，并同步更新 macOS 与 Windows 双端图标资源（`Bundle/AppIcon.png`、`windows/DeskIsleWin/Assets/app.ico`、`app.png`）。
-- **自定义组件图标**：在管理窗口点击标题左侧的图标按钮（或 `…` →「自定义图标…」），可为每个桌面文件夹或时钟组件选择内置 SF Symbols 图标、输入任意 Emoji / 字符，或选择本地图片（自动裁剪保存至 `~/Library/Application Support/DeskIsle/icons/`），并同步显示在桌面组件标题栏与管理侧边栏。
+- **自定义组件图标（macOS & Windows）**：在管理窗口点击标题左侧的图标按钮（或 `…` →「自定义图标…」），可为每个桌面文件夹或时钟组件选择 24 款内置图标、输入任意 Emoji / 字符，或选择本地图片（macOS 保存至 `~/Library/Application Support/DeskIsle/icons/`，Windows 保存至 `%APPDATA%\DeskIsle\icons\`），并同步显示在桌面组件标题栏、展开弹窗与管理侧边栏。
+- **Windows 登录时启动**：在管理窗口左下角或系统托盘菜单勾选「登录时启动」，通过 `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` 附带 `--login` 参数静默恢复桌面组件，默认关闭不自动注册。
 
 ### 在哪里开启「登录时启动」
 
@@ -56,6 +57,8 @@
 | [Bundle/AppIcon.png](./Bundle/AppIcon.png) | 新增 1024×1024「25时、在Nightcord。」风格应用图标源文件 |
 | [Scripts/DrawAssets.swift](./Scripts/DrawAssets.swift) | 构建时优先从 `Bundle/AppIcon.png` 生成全尺寸 `AppIcon.iconset` |
 | [windows/DeskIsleWin/Assets/app.ico](./windows/DeskIsleWin/Assets/app.ico) · [app.png](./windows/DeskIsleWin/Assets/app.png) | 同步更新 Windows 版多分辨率应用图标与工具脚本 |
+| [windows/DeskIsleWin/LoginItem.cs](./windows/DeskIsleWin/LoginItem.cs) · [Program.cs](./windows/DeskIsleWin/Program.cs) · [TrayService.cs](./windows/DeskIsleWin/TrayService.cs) | 新增 Windows 版登录时启动（`HKCU\...\Run` + `--login`）与模拟测试存储 |
+| [windows/DeskIsleWin/Models.cs](./windows/DeskIsleWin/Models.cs) · [WidgetStore.cs](./windows/DeskIsleWin/WidgetStore.cs) · [Icons.cs](./windows/DeskIsleWin/Icons.cs) · [Dialogs.cs](./windows/DeskIsleWin/Dialogs.cs) · [ManagerWindow.cs](./windows/DeskIsleWin/ManagerWindow.cs) | 新增 Windows 版自定义组件图标（24 款矢量符号 / Emoji / 本地图片）、图标选择器与单元测试 |
 | [Sources/DeskIsle/LoginItem.swift](./Sources/DeskIsle/LoginItem.swift) | 新增登录项注册、取消、状态检查和系统授权提示 |
 | [Sources/DeskIsle/AppDelegate.swift](./Sources/DeskIsle/AppDelegate.swift) | 区分登录启动和手动打开，新增菜单栏开关 |
 | [Sources/DeskIsle/Models.swift](./Sources/DeskIsle/Models.swift) · [WidgetStore.swift](./Sources/DeskIsle/WidgetStore.swift) · [WidgetViews.swift](./Sources/DeskIsle/WidgetViews.swift) | 新增 `WidgetIcon`（内置符号 / Emoji / 本地图片）持久化、缓存清理与组件渲染 |

@@ -123,6 +123,17 @@ public sealed class FolderContentsWindow : Window
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         header.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
+        var titleRow = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        var titleIconBrush = Theme.Brush(item.Palette == Palette.Ink ? Theme.AppBlue : Theme.Accent(item.Palette));
+        var titleIcon = Icons.WidgetGlyph(_store, item, titleIconBrush, 16);
+        titleIcon.Margin = new Thickness(0, 0, 7, 0);
+        titleIcon.VerticalAlignment = VerticalAlignment.Center;
+        titleRow.Children.Add(titleIcon);
+
         var title = new TextBlock
         {
             Text = item.Title,
@@ -133,7 +144,8 @@ public sealed class FolderContentsWindow : Window
             VerticalAlignment = VerticalAlignment.Center,
             TextTrimming = TextTrimming.CharacterEllipsis
         };
-        header.Children.Add(title);
+        titleRow.Children.Add(title);
+        header.Children.Add(titleRow);
 
         var addButton = Ui.FlatButton(BuildIconButtonContent(Icons.Plus(Theme.Brush(fg, 0.75), 15)), () =>
         {

@@ -248,6 +248,52 @@ public sealed class ManagerWindow : Window
         lockRow.Children.Add(lockToggle);
 
         footer.Children.Add(lockRow);
+
+        var loginRow = new Grid { Margin = new Thickness(7, 14, 7, 0), ToolTip = "登录 Windows 后自动显示桌面组件，管理窗口保持关闭" };
+        loginRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(19) });
+        loginRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        loginRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        loginRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+        var loginIcon = Icons.Power(Theme.Brush(Theme.InkForeground, 0.85), 15);
+        loginRow.Children.Add(loginIcon);
+        var loginText = new TextBlock
+        {
+            Text = "登录时启动",
+            FontSize = 13,
+            FontFamily = Theme.UiFont,
+            Foreground = Theme.Brush(Theme.InkForeground),
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(6, 0, 0, 0)
+        };
+        Grid.SetColumn(loginText, 1);
+        loginRow.Children.Add(loginText);
+
+        var loginToggle = new ToggleSwitch
+        {
+            IsChecked = _app.LoginItem.Enabled,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        AutomationProperties.SetName(loginToggle, "登录时启动桌屿");
+        loginToggle.Click += (_, _) => _app.LoginItem.SetEnabled(loginToggle.IsChecked == true);
+        Grid.SetColumn(loginToggle, 3);
+        loginRow.Children.Add(loginToggle);
+
+        footer.Children.Add(loginRow);
+
+        if (!string.IsNullOrEmpty(_app.LoginItem.LastError))
+        {
+            footer.Children.Add(new TextBlock
+            {
+                Text = _app.LoginItem.LastError,
+                FontSize = 11,
+                FontFamily = Theme.UiFont,
+                Foreground = Theme.Brush(0xD93025),
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(7, 6, 7, 0)
+            });
+        }
+
         Grid.SetRow(footer, 4);
         panel.Children.Add(footer);
 
@@ -263,7 +309,7 @@ public sealed class ManagerWindow : Window
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-        var icon = item.Kind == WidgetKind.Folder ? Icons.Folder(iconBrush, 15) : Icons.Clock(iconBrush, 15);
+        var icon = Icons.WidgetGlyph(_store, item, iconBrush, 15);
         icon.HorizontalAlignment = HorizontalAlignment.Center;
         icon.VerticalAlignment = VerticalAlignment.Center;
         grid.Children.Add(icon);
@@ -309,6 +355,7 @@ public sealed class ManagerWindow : Window
     private ContextMenu BuildItemMenu(WidgetItem item)
     {
         var menu = new ContextMenu();
+        menu.Items.Add(Ui.MenuItem("自定义图标…", () => _app.PickWidgetIcon(item.Id)));
         menu.Items.Add(Ui.MenuItem("重命名…", () => _app.RenameWidget(item.Id)));
         menu.Items.Add(Ui.MenuItem("重置桌面位置", () => _store.Update(item.Id, w =>
         {
@@ -466,7 +513,31 @@ public sealed class ManagerWindow : Window
         var renameButton = Ui.FlatButton(titleStack, () => _app.RenameWidget(item.Id), "重命名组件");
         renameButton.ToolTip = "重命名组件";
         renameButton.VerticalAlignment = VerticalAlignment.Center;
-        heading.Children.Add(renameButton);
+
+        var iconTint = Theme.Brush(item.Palette == Palette.Ink ? Theme.AppBlue : Theme.Accent(item.Palette));
+        var iconBadge = new Border
+        {
+            Width = 34,
+            Height = 34,
+            CornerRadius = new CornerRadius(9),
+            Background = Theme.Brush(0xEEF0F4),
+            BorderBrush = Theme.Brush(Colors.Black, 0.10),
+            BorderThickness = new Thickness(1),
+            Child = Icons.WidgetGlyph(_store, item, iconTint, 17)
+        };
+        var iconButton = Ui.FlatButton(iconBadge, () => _app.PickWidgetIcon(item.Id), "自定义图标");
+        iconButton.ToolTip = "自定义图标";
+        iconButton.VerticalAlignment = VerticalAlignment.Center;
+        iconButton.Margin = new Thickness(0, 0, 10, 0);
+
+        var headingLeft = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        headingLeft.Children.Add(iconButton);
+        headingLeft.Children.Add(renameButton);
+        heading.Children.Add(headingLeft);
 
         // visible switch
         var visibilityPanel = new StackPanel

@@ -10,6 +10,7 @@ public sealed class TrayService : IDisposable
     private readonly WinForms.NotifyIcon _notify;
     private readonly WinForms.ContextMenuStrip _menu;
     private readonly WinForms.ToolStripMenuItem _lockItem;
+    private readonly WinForms.ToolStripMenuItem _loginItem;
     private readonly Icon _icon;
     private readonly Stream? _iconStream;
     private bool _disposed;
@@ -48,6 +49,10 @@ public sealed class TrayService : IDisposable
         _lockItem = new WinForms.ToolStripMenuItem("锁定组件位置");
         _lockItem.Click += (_, _) => _app.Store.ToggleLock();
         _menu.Items.Add(_lockItem);
+
+        _loginItem = new WinForms.ToolStripMenuItem("登录时启动");
+        _loginItem.Click += (_, _) => _app.LoginItem.SetEnabled(!_app.LoginItem.Enabled);
+        _menu.Items.Add(_loginItem);
         _menu.Items.Add(new WinForms.ToolStripSeparator());
 
         var exit = new WinForms.ToolStripMenuItem("退出桌屿");
@@ -73,6 +78,7 @@ public sealed class TrayService : IDisposable
         }
 
         _lockItem.Text = _app.Store.Library.Locked ? "解锁组件位置" : "锁定组件位置";
+        _loginItem.Checked = _app.LoginItem.Enabled;
     }
 
     public void Dispose()

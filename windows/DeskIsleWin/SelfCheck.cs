@@ -230,6 +230,7 @@ internal sealed class SelfCheckRunner
             await CheckSmallFolder(folder);
             await CheckClock(folder, clock);
             await CheckManagerControls(folder, clock);
+            await CheckCustomIconAndLoginItem(folder);
             await CheckDialogs(folder, clock);
             await CheckPicker(folder, clock);
             await CheckVisibilityAndLayout(folder, clock);
@@ -841,6 +842,55 @@ internal sealed class SelfCheckRunner
         };
         timer.Start();
         return timer;
+    }
+
+    private async Task CheckCustomIconAndLoginItem(WidgetItem folder)
+    {
+        var manager = _controller.ManagerWindow;
+        if (manager == null)
+        {
+            Check(false, "manager window for custom icon and login item");
+            return;
+        }
+
+        manager.UpdateLayout();
+        var iconBtn = FindButton(manager, "自定义图标");
+        Check(iconBtn != null, "manager heading shows custom icon button");
+
+        _store.SetIcon(folder.Id, WidgetIcon.Symbol("sparkles"));
+        await Delay(200);
+        Check(_store.Find(folder.Id)?.Icon?.Equals(WidgetIcon.Symbol("sparkles")) == true, "custom symbol icon updates widget");
+
+        _store.SetIcon(folder.Id, WidgetIcon.Emoji("🌙"));
+        await Delay(200);
+        Check(_store.Find(folder.Id)?.Icon?.Equals(WidgetIcon.Emoji("🌙")) == true, "custom emoji icon updates widget");
+
+        _store.SetIcon(folder.Id, null);
+        await Delay(200);
+        Check(_store.Find(folder.Id)?.Icon == null, "resetting custom icon restores default");
+
+        manager.UpdateLayout();
+        var loginToggle = VisualTreeUtil.FindAll<ToggleSwitch>(manager).FirstOrDefault(t => AutomationProperties.GetName(t) == "登录时启动桌屿");
+        Check(loginToggle != null, "manager sidebar shows launch-at-login toggle");
+        if (loginToggle != null)
+        {
+            Check(!_controller.LoginItem.Enabled, "launch-at-login starts disabled by default");
+            loginToggle.IsChecked = true;
+            loginToggle.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            await Delay(200);
+            Check(_controller.LoginItem.Enabled, "enabling launch-at-login updates simulated startup store");
+
+            manager.UpdateLayout();
+            loginToggle = VisualTreeUtil.FindAll<ToggleSwitch>(manager).FirstOrDefault(t => AutomationProperties.GetName(t) == "登录时启动桌屿");
+            if (loginToggle != null)
+            {
+                loginToggle.IsChecked = false;
+                loginToggle.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+                await Delay(200);
+            }
+
+            Check(!_controller.LoginItem.Enabled, "disabling launch-at-login clears simulated startup store");
+        }
     }
 
     private async Task CheckDialogs(WidgetItem folder, WidgetItem clock)

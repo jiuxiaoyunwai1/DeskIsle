@@ -38,6 +38,8 @@ public static class Program
         Run("store corrupt configuration backup", TestCorrupt);
         Run("default library from Start Menu", TestDefaultLibrary);
         Run("palette definitions", TestPalettes);
+        Run("custom widget icons and legacy json", TestCustomIcons);
+        Run("launch-at-login startup store", TestLoginItem);
 
         Console.WriteLine();
         Console.WriteLine(_failures == 0
@@ -357,5 +359,94 @@ public static class Program
             Check(Math.Abs(brush.GradientStops[0].Color.A - 204) <= 1 && brush.GradientStops.Count == 2, $"{palette} desktop brush is translucent");
             Check(Theme.Accent(palette) != Theme.Foreground(palette), $"{palette} accent differs from foreground");
         }
+    }
+
+    private static void TestCustomIcons()
+    {
+        var dir = TempDir();
+        try
+        {
+            var file = Path.Combine(dir, "widgets.json");
+            var legacyId = Guid.NewGuid();
+            var legacyJson = "{\"locked\":false,\"widgets\":[{\"id\":\"" + legacyId + "\",\"kind\":\"folder\",\"title\":\"旧版文件夹\",\"size\":\"medium\",\"palette\":\"frost\",\"showsLabels\":true,\"showsSeconds\":false,\"visible\":true,\"apps\":[]}]}";
+            File.WriteAllText(file, legacyJson, new UTF8Encoding(false));
+
+            var store = new WidgetStore(file, () => new Library());
+            Check(store.Find(legacyId) != null && store.Find(legacyId)!.Icon == null, "legacy json without icon decodes with null icon");
+
+            store.SetIcon(legacyId, WidgetIcon.Symbol("cpu"));
+            store.Save();
+            var reloaded = new WidgetStore(file, () => new Library());
+            Check(Equals(reloaded.Find(legacyId)?.Icon, WidgetIcon.Symbol("cpu")), "symbol icon persists across reload");
+            reloaded.Dispose();
+
+            store.SetIcon(legacyId, WidgetIcon.Emoji("🤖"));
+            store.Save();
+            reloaded = new WidgetStore(file, () => new Library());
+            Check(Equals(reloaded.Find(legacyId)?.Icon, WidgetIcon.Emoji("🤖")), "emoji icon persists across reload");
+            reloaded.Dispose();
+
+            var samplePath = Path.Combine(dir, "sample.png");
+            var visual = new System.Windows.Media.DrawingVisual();
+            using (var dc = visual.RenderOpen())
+            {
+                dc.DrawRectangle(Theme.Brush(0x5E3D8E), null, new Rect(0, 0, 64, 64));
+            }
+
+            var rtb = new System.Windows.Media.Imaging.RenderTargetBitmap(64, 64, 96, 96, System.Windows.Media.PixelFormats.Pbgra32);
+            rtb.Render(visual);
+            var encoder = new System.Windows.Media.Imaging.PngBitmapEncoder();
+            encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(rtb));
+            using (var fs = File.Create(samplePath))
+            {
+                encoder.Save(fs);
+            }
+
+            store.SetCustomImageIcon(legacyId, samplePath);
+            store.Save();
+            var savedIcon = store.Find(legacyId)?.Icon;
+            Check(savedIcon != null && savedIcon.Kind == WidgetIconKind.Image && !string.IsNullOrEmpty(savedIcon.Value), "local image icon is saved");
+            var savedFile = Path.Combine(store.IconsDirectory, savedIcon!.Value);
+            Check(File.Exists(savedFile), "imported icon PNG exists under icons directory");
+
+            reloaded = new WidgetStore(file, () => new Library());
+            var loadedBitmap = reloaded.LoadIconImage(savedIcon.Value);
+            Check(loadedBitmap != null && loadedBitmap.PixelWidth == 128 && loadedBitmap.PixelHeight == 128, "reloaded custom icon image is 128x128");
+            reloaded.SetIcon(legacyId, null);
+            reloaded.Save();
+            Check(!File.Exists(savedFile), "resetting custom icon cleans up old image file");
+            reloaded.Dispose();
+            store.Dispose();
+        }
+        finally
+        {
+            Directory.Delete(dir, true);
+        }
+    }
+
+    private static void TestLoginItem()
+    {
+        var memory = new MemoryLoginStartupStore();
+        var exePath = @"C:\Tools\DeskIsle\DeskIsle.exe";
+        var login = new LoginItem(memory, exePath);
+        Check(!login.Enabled, "login item defaults to disabled");
+
+        Check(login.SetEnabled(true), "enabling login item succeeds");
+        Check(login.Enabled, "login item reports enabled");
+        Check(memory.StoredCommand == "\"" + exePath + "\" --login", "startup command quotes exe path and passes --login");
+
+        Check(login.SetEnabled(false), "disabling login item succeeds");
+        Check(!login.Enabled && memory.StoredCommand == null, "disabling clears startup command");
+
+        memory.StoredCommand = LoginItem.BuildCommand(exePath);
+        login.Refresh();
+        Check(login.Enabled, "external startup registration syncs on Refresh");
+
+        memory.NextError = new UnauthorizedAccessException("access denied");
+        Check(!login.SetEnabled(false), "failed registry write returns false");
+        Check(login.Enabled && !string.IsNullOrEmpty(login.LastError), "failure preserves true state and records LastError");
+
+        var parsed = LaunchOptions.Parse(new[] { "--login" });
+        Check(parsed.LoginLaunch, "--login flag sets LaunchOptions.LoginLaunch");
     }
 }

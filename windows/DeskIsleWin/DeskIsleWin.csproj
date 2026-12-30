@@ -12,7 +12,7 @@
     <RootNamespace>DeskIsleWin</RootNamespace>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>1.0.0</Version>
+    <Version>1.1.0</Version>
     <Company>DeskIsle Windows</Company>
     <Product>桌屿 · DeskIsle for Windows</Product>
     <EnableDefaultApplicationDefinition>false</EnableDefaultApplicationDefinition>

@@ -136,7 +136,7 @@ public sealed class WidgetFace : UserControl
         titleArea.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         titleArea.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
-        var kindIcon = item.Kind == WidgetKind.Folder ? Icons.Folder(accentBrush, 15) : Icons.Clock(accentBrush, 15);
+        var kindIcon = Icons.WidgetGlyph(_store, item, accentBrush, 15);
         kindIcon.Margin = new Thickness(0, 0, 6, 0);
         kindIcon.VerticalAlignment = VerticalAlignment.Center;
         titleArea.Children.Add(kindIcon);

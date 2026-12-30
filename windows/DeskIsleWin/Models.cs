@@ -6,6 +6,50 @@ public enum WidgetKind
     Clock = 1
 }
 
+public enum WidgetIconKind
+{
+    Symbol = 0,
+    Emoji = 1,
+    Image = 2
+}
+
+public sealed class WidgetIcon : IEquatable<WidgetIcon>
+{
+    public WidgetIconKind Kind { get; set; } = WidgetIconKind.Symbol;
+    public string Value { get; set; } = "";
+
+    public WidgetIcon()
+    {
+    }
+
+    public WidgetIcon(WidgetIconKind kind, string value)
+    {
+        Kind = kind;
+        Value = value;
+    }
+
+    public static WidgetIcon Symbol(string name) => new(WidgetIconKind.Symbol, name);
+    public static WidgetIcon Emoji(string text) => new(WidgetIconKind.Emoji, text);
+    public static WidgetIcon Image(string filename) => new(WidgetIconKind.Image, filename);
+
+    public static readonly string[] Presets =
+    {
+        "folder", "sparkles", "cpu", "terminal",
+        "code", "wand", "moon", "music",
+        "headphones", "brush", "book", "cap",
+        "briefcase", "game", "globe", "bolt",
+        "star", "heart", "flame", "clock",
+        "tray", "wrench", "camera", "bookmark"
+    };
+
+    public bool Equals(WidgetIcon? other) =>
+        other is not null && Kind == other.Kind && string.Equals(Value, other.Value, StringComparison.Ordinal);
+
+    public override bool Equals(object? obj) => Equals(obj as WidgetIcon);
+
+    public override int GetHashCode() => HashCode.Combine(Kind, Value ?? "");
+}
+
 public enum WidgetSize
 {
     Small = 0,
@@ -27,6 +71,9 @@ public static class ModelExtensions
 {
     public static string DisplayName(this WidgetKind kind) =>
         kind == WidgetKind.Folder ? "桌面文件夹" : "时钟与日期";
+
+    public static string DefaultIconPreset(this WidgetKind kind) =>
+        kind == WidgetKind.Folder ? "folder" : "clock";
 
     public static string DisplayName(this WidgetSize size) => size switch
     {
@@ -231,6 +278,7 @@ public sealed class WidgetItem
     public Guid Id { get; set; } = Guid.NewGuid();
     public WidgetKind Kind { get; set; } = WidgetKind.Folder;
     public string Title { get; set; } = "";
+    public WidgetIcon? Icon { get; set; }
     public WidgetSize Size { get; set; } = WidgetSize.Medium;
     public Palette Palette { get; set; } = Palette.Frost;
     public bool ShowsLabels { get; set; } = true;

@@ -13,6 +13,7 @@ public sealed class AppController : IDisposable
     private bool _disposed;
 
     public WidgetStore Store { get; }
+    public LoginItem LoginItem { get; }
     public DesktopManager Desktop { get; }
     public bool TestMode { get; }
 
@@ -21,17 +22,20 @@ public sealed class AppController : IDisposable
     public TrayService? Tray => _tray;
     public FolderContentsWindow? ContentsWindow => _contents;
 
-    public AppController(WidgetStore store, bool testMode = false)
+    public AppController(WidgetStore store, bool testMode = false, LoginItem? loginItem = null)
     {
         Store = store;
         TestMode = testMode;
+        LoginItem = loginItem ?? (testMode ? new LoginItem(new MemoryLoginStartupStore()) : new LoginItem());
         Desktop = new DesktopManager(store, this);
         Store.Changed += OnStoreChanged;
+        LoginItem.Changed += OnLoginItemChanged;
         _tray = new TrayService(this);
     }
 
     public void Start(bool openManager = true)
     {
+        LoginItem.Refresh();
         _tray?.Refresh();
         Desktop.Sync();
         if (openManager)
@@ -66,12 +70,31 @@ public sealed class AppController : IDisposable
         _tray?.Refresh();
     }
 
+    private void OnLoginItemChanged()
+    {
+        if (_manager != null)
+        {
+            var manager = _manager;
+            manager.Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (ReferenceEquals(_manager, manager))
+                {
+                    manager.Refresh();
+                }
+            }), DispatcherPriority.DataBind);
+        }
+
+        _tray?.Refresh();
+    }
+
     public void ShowManager(Guid? selectId = null, bool openPicker = false)
     {
         if (_exiting)
         {
             return;
         }
+
+        LoginItem.Refresh();
 
         if (_manager == null)
         {
@@ -194,6 +217,26 @@ public sealed class AppController : IDisposable
         ShowMessage(title, resolved == null ? "应用可能已被移除。请在文件夹中重新添加。" : error);
     }
 
+    public void PickWidgetIcon(Guid id)
+    {
+        var item = Store.Find(id);
+        if (item == null)
+        {
+            return;
+        }
+
+        if (_manager == null)
+        {
+            ShowManager(id);
+        }
+        else
+        {
+            _manager.Select(id);
+        }
+
+        Dialogs.PickWidgetIcon(_manager, Store, item);
+    }
+
     public void RenameWidget(Guid id)
     {
         var item = Store.Find(id);
@@ -294,6 +337,7 @@ public sealed class AppController : IDisposable
 
         _disposed = true;
         Store.Changed -= OnStoreChanged;
+        LoginItem.Changed -= OnLoginItemChanged;
         try
         {
             foreach (var window in Desktop.Windows.Values.ToList())

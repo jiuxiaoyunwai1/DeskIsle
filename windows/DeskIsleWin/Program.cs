@@ -9,6 +9,7 @@ public sealed class LaunchOptions
     public bool CheckUiClick { get; private set; }
     public string OutDir { get; private set; } = IOPath.Combine(Environment.CurrentDirectory, "check-output");
     public bool NoManager { get; private set; }
+    public bool LoginLaunch { get; private set; }
 
     public static LaunchOptions Parse(string[] args)
     {
@@ -40,6 +41,9 @@ public sealed class LaunchOptions
                     break;
                 case "--no-manager":
                     options.NoManager = true;
+                    break;
+                case "--login":
+                    options.LoginLaunch = true;
                     break;
             }
         }
@@ -136,7 +140,11 @@ public static class Program
             _showManagerEvent = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\DeskIsleWin.ShowManager", out var createdNew);
             if (!createdNew)
             {
-                _showManagerEvent.Set();
+                if (!options.LoginLaunch)
+                {
+                    _showManagerEvent.Set();
+                }
+
                 _showManagerEvent.Dispose();
                 _showManagerEvent = null;
                 app.Shutdown(0);
@@ -187,8 +195,10 @@ public static class Program
             Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "DeskIsle", "widgets.json");
 
         var store = new WidgetStore(configPath, DefaultLibrary.Create);
-        controller = new AppController(store, options.ConfigPath != null);
-        controller.Start(openManager: !options.NoManager);
+        var testMode = options.ConfigPath != null;
+        var loginItem = testMode ? new LoginItem(new MemoryLoginStartupStore()) : new LoginItem();
+        controller = new AppController(store, testMode, loginItem);
+        controller.Start(openManager: !options.NoManager && !options.LoginLaunch);
         return controller;
     }
 }
